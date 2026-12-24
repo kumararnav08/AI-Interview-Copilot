@@ -27,15 +27,27 @@ def create_table():
             weaknesses TEXT,
             suggestions TEXT,
             improved_answer TEXT,
-            created_at TEXT
+            created_at TEXT,
+            device_id TEXT
         )
     """)
+
+    # Upgrade existing databases safely
+    columns = [
+        row[1] for row in
+        conn.execute("PRAGMA table_info(interviews)").fetchall()
+    ]
+
+    if "device_id" not in columns:
+        conn.execute(
+            "ALTER TABLE interviews ADD COLUMN device_id TEXT"
+        )
 
     conn.commit()
     conn.close()
 
 
-def save_interview(role, question, answer, result):
+def save_interview(role, question, answer, result, device_id):
     conn = get_connection()
 
     conn.execute("""
@@ -43,9 +55,9 @@ def save_interview(role, question, answer, result):
             role, question, answer, score,
             relevance, accuracy, clarity, completeness,
             strengths, weaknesses, suggestions,
-            improved_answer, created_at
+            improved_answer, created_at, device_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         role,
         question,
@@ -59,14 +71,15 @@ def save_interview(role, question, answer, result):
         "\n".join(result["weaknesses"]),
         "\n".join(result["suggestions"]),
         result["improved_answer"],
-        datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        device_id
     ))
 
     conn.commit()
     conn.close()
 
 
-def get_all_interviews():
+def get_all_interviews(device_id):
     conn = get_connection()
 
     rows = conn.execute("""
@@ -75,8 +88,9 @@ def get_all_interviews():
                strengths, weaknesses, suggestions,
                improved_answer, created_at
         FROM interviews
+        WHERE device_id = ?
         ORDER BY id DESC
-    """).fetchall()
+    """, (device_id,)).fetchall()
 
     conn.close()
     return rows

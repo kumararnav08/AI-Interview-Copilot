@@ -1,7 +1,7 @@
-
 streamlit
 pandas
 plotly
 google-genai
 python-dotenv
 reportlab
+extra-streamlit-components

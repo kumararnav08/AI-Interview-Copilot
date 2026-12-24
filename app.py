@@ -2,6 +2,9 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import uuid
+from datetime import datetime, timedelta
+import extra_streamlit_components as stx
 
 from ai_engine import generate_question, evaluate_answer
 from database import create_table, save_interview, get_all_interviews
@@ -19,6 +22,28 @@ st.set_page_config(
 )
 
 create_table()
+
+
+# ==========================================
+# BROWSER-SPECIFIC DEVICE IDENTIFICATION
+# ==========================================
+
+cookie_manager = stx.CookieManager(key="device_cookie_manager")
+
+device_id = cookie_manager.get("interview_device_id")
+
+if not device_id:
+
+    device_id = str(uuid.uuid4())
+
+    cookie_manager.set(
+        "interview_device_id",
+        device_id,
+        expires_at=datetime.now() + timedelta(days=365)
+    )
+
+    st.info("Setting up your personal interview space. Please wait...")
+    st.stop()
 
 
 # ==========================================
@@ -52,7 +77,6 @@ div[data-testid="stMetric"] {
 h1, h2, h3 {
     color: #f8fafc;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -91,7 +115,8 @@ page = st.sidebar.radio(
     ]
 )
 
-records = get_all_interviews()
+# Fetch only this browser's interviews
+records = get_all_interviews(device_id)
 
 
 # ==========================================
@@ -101,6 +126,7 @@ records = get_all_interviews()
 if page == "Dashboard":
 
     st.title("🎯 Interview Copilot")
+
     st.caption(
         "Your personal AI-powered interview intelligence platform."
     )
@@ -123,25 +149,13 @@ if page == "Dashboard":
 
     c1, c2, c3, c4 = st.columns(4)
 
-    c1.metric(
-        "Total Interviews",
-        total
-    )
+    c1.metric("Total Interviews", total)
 
-    c2.metric(
-        "Average Score",
-        f"{avg:.1f}/100"
-    )
+    c2.metric("Average Score", f"{avg:.1f}/100")
 
-    c3.metric(
-        "Best Score",
-        f"{best_score}/100"
-    )
+    c3.metric("Best Score", f"{best_score}/100")
 
-    c4.metric(
-        "70+ Score Rate",
-        f"{success_rate:.1f}%"
-    )
+    c4.metric("70+ Score Rate", f"{success_rate:.1f}%")
 
     st.divider()
 
@@ -400,11 +414,14 @@ elif page == "Practice Interview":
                             answer
                         )
 
+                        # SAVE WITH BROWSER ID
+
                         save_interview(
                             st.session_state.current_role,
                             st.session_state.question,
                             answer,
-                            result
+                            result,
+                            device_id
                         )
 
                         st.session_state.evaluation = result
@@ -648,25 +665,10 @@ elif page == "History":
 
             col1, col2, col3, col4 = st.columns(4)
 
-            col1.metric(
-                "Relevance",
-                f"{selected[5]}/100"
-            )
-
-            col2.metric(
-                "Accuracy",
-                f"{selected[6]}/100"
-            )
-
-            col3.metric(
-                "Clarity",
-                f"{selected[7]}/100"
-            )
-
-            col4.metric(
-                "Completeness",
-                f"{selected[8]}/100"
-            )
+            col1.metric("Relevance", f"{selected[5]}/100")
+            col2.metric("Accuracy", f"{selected[6]}/100")
+            col3.metric("Clarity", f"{selected[7]}/100")
+            col4.metric("Completeness", f"{selected[8]}/100")
 
             st.subheader("💪 Strengths")
             st.write(selected[9])
@@ -717,7 +719,7 @@ elif page == "History":
     else:
 
         st.info(
-            "No saved interviews yet. Complete your first interview!"
+            "No interviews yet in this browser. Complete your first interview!"
         )
 
 
@@ -741,13 +743,14 @@ elif page == "About":
     - Plotly
     - Pandas
     - ReportLab
+    - Extra Streamlit Components
 
     ### Features
 
     - AI question generation
     - Automated answer evaluation
     - Performance analytics
-    - Permanent interview history
+    - Browser-specific interview history
     - Search and filtering
     - CSV export
     - PDF interview reports
