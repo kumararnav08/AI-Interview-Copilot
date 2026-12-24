@@ -1,15 +1,26 @@
 
 import os
 import json
+import streamlit as st
 from dotenv import load_dotenv
 from google import genai
 
+# Load local .env file (for VS Code)
 load_dotenv()
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+# Read API key from Streamlit Cloud Secrets first,
+# then fall back to local environment variables.
+try:
+    API_KEY = st.secrets["GEMINI_API_KEY"]
+except (KeyError, FileNotFoundError):
+    API_KEY = os.getenv("GEMINI_API_KEY")
 
 if not API_KEY:
-    raise ValueError("GEMINI_API_KEY not found in .env file")
+    raise ValueError(
+        "GEMINI_API_KEY not found. Configure it in Streamlit Secrets or your local .env file."
+    )
+
+API_KEY = API_KEY.strip()
 
 client = genai.Client(api_key=API_KEY)
 
@@ -17,6 +28,7 @@ MODEL = "gemini-3.5-flash-lite"
 
 
 def generate_question(role, difficulty):
+
     prompt = f"""
     You are an expert technical interviewer.
 
@@ -40,6 +52,7 @@ def generate_question(role, difficulty):
 
 
 def evaluate_answer(role, question, answer):
+
     prompt = f"""
     You are an experienced technical interviewer.
 
@@ -75,10 +88,7 @@ def evaluate_answer(role, question, answer):
 
     result = response.text.strip()
 
-    # Remove Markdown code fences if the model adds them
     if result.startswith("```"):
         result = result.replace("```json", "").replace("```", "").strip()
 
-    data = json.loads(result)
-
-    return data
+    return json.loads(result)
